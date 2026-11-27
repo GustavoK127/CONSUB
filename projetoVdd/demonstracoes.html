@@ -22,8 +22,9 @@
       <ul class="nav-links">
         <li><a href="index.html">Início</a></li>
         <li><a href="como-funciona.html">Como Funciona</a></li>
-        <li><a href="consultas.html">Consultas Disponíveis</a></li>
-        <li><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-user-nav><a href="consultas.html">Consultas Disponíveis</a></li>
+        <li data-user-nav><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-operator-nav hidden><a href="operador.html">Painel do operador</a></li>
         <li><a href="ajuda.html">Ajuda</a></li>
       </ul>
     </nav>
@@ -78,7 +79,7 @@
           </div>
           <span class="demo-tag">Capacidade por data</span>
         </div>
-        <p>Selecione uma consulta e inclua, se necessário, um pedido de transporte com ponto de embarque e quantidade de passageiros. O pedido de transporte não reserva assentos nem altera a capacidade exibida.</p>
+        <p>Ao agendar uma consulta, inclua um pedido de transporte se precisar. Informe o ponto de embarque e a quantidade de passageiros. O pedido fica sujeito à disponibilidade de assentos.</p>
         <a href="consultas.html" class="btn btn-green-pill">Abrir consultas disponíveis</a>
       </section>
 
@@ -138,7 +139,7 @@
     <div class="footer-grid">
       <div class="footer-brand">
         <a href="index.html" class="brand"><span class="brand-icon" aria-hidden="true">♥</span>ConSub</a>
-        <p>Organize cadastros e solicitações de consultas em uma única interface.</p>
+        <p>Organize inscrições e agendamentos em uma única interface.</p>
       </div>
       <div class="footer-col">
         <h4>Navegação</h4>
@@ -154,10 +155,11 @@
         <ul><li><a href="acesso.html">Acesso do operador</a></li></ul>
       </div>
     </div>
-    <div class="footer-bottom"><span>© 2026 ConSub</span><span>Consultas, inscrições e solicitações em um só lugar.</span></div>
+    <div class="footer-bottom"><span>© 2026 ConSub</span><span>Consultas, inscrições e agendamentos em um só lugar.</span></div>
   </div>
 </footer>
 
 <script type="module" src="script.js"></script>
+<script type="module" src="site-navigation.js"></script>
 </body>
 </html>

@@ -1,18 +1,18 @@
 # ConSub
 
-O ConSub organiza inscrições em fila, consultas disponíveis e pedidos de consulta e transporte em uma única interface.
+O ConSub organiza inscrições em fila, agendamentos de consultas e pedidos de transporte em uma única interface.
 
 ## Fluxos disponíveis
 
 - Inscrição em fila associada a uma pessoa, especialidade e localidade.
 - Consulta ao catálogo de horários, com filtros por especialidade e cidade.
-- Registro de pedido de consulta e, opcionalmente, de transporte.
+- Agendamento de consulta com reserva de uma vaga e opção de solicitar transporte.
 - Cadastro público com e-mail, senha e confirmação do endereço.
-- Área do usuário para editar o próprio perfil e acompanhar/cancelar inscrições e pedidos.
-- Painel do operador para consultar, editar, mudar status e excluir registros de qualquer usuário.
+- Área do usuário para editar o próprio perfil, acompanhar inscrições e consultas e cancelar os próprios registros.
+- Painel do operador para administrar registros e publicar horários com especialidade, unidade, profissional, data, hora e quantidade de vagas.
 - Cenários de organização da triagem e de faltas executados apenas no navegador.
 
-Os registros pessoais devem ser sintéticos. A aplicação registra solicitações; não confirma agendamentos nem reserva ou reduz vagas e capacidade de transporte.
+Use dados sintéticos nos registros de teste. Cada novo agendamento reserva uma vaga no catálogo do ConSub. O transporte continua sendo um pedido separado.
 
 ## Requisitos
 
@@ -44,11 +44,13 @@ npm run build
 npm run preview
 ```
 
+O acesso de usuário fica em `http://127.0.0.1:5173/conta.html` e o acesso de operador fica em `http://127.0.0.1:5173/acesso.html`.
+
 ## Configuração do Supabase
 
-As migrações em `supabase/migrations` criam os catálogos, tabelas pessoais, papéis protegidos, políticas RLS e operações transacionais. A primeira migração foi preservada; a segunda promove a única conta Auth inicial a operador e atribui automaticamente o papel `user` às contas criadas depois dela.
+As migrações em `supabase/migrations` criam os catálogos, tabelas pessoais, papéis protegidos, políticas RLS e operações transacionais. A segunda migração promove a única conta Auth inicial a operador e atribui automaticamente o papel `user` às contas criadas depois dela. A terceira, `20261127000100_consultation_booking.sql`, adiciona a publicação de horários e o agendamento com controle de vagas.
 
-O projeto remoto existente já recebeu as duas migrações. Para usá-lo no dia a dia basta `npm run dev`; não repita migrações ou seeds ao iniciar o site. O arquivo `supabase/seed.sql` contém os catálogos e horários sintéticos. Reaplicá-lo restaura os valores de vagas e capacidade do cenário.
+Para usar o ConSub com o banco já migrado, basta executar `npm run dev`. O arquivo `supabase/seed.sql` contém os catálogos e horários sintéticos iniciais e preserva os horários e as vagas existentes ao ser reaplicado.
 
 Para conferir o histórico por uma CLI autenticada e vinculada:
 
@@ -58,6 +60,8 @@ npx supabase link --project-ref vdcfodzxgbnvreewbehi
 npx supabase migration list --linked
 npx supabase db push --linked --dry-run
 ```
+
+Se o comando listar `20261127000100` como pendente, aplique `npx supabase db push --linked` com a CLI vinculada ao projeto correto.
 
 Não use `supabase db reset --linked`: esse comando apaga objetos do banco remoto. Docker não é necessário para enviar uma migração ao projeto hospedado. Ele só é necessário para iniciar a stack Supabase local.
 
@@ -70,7 +74,7 @@ A configuração remota de Auth fica no Dashboard do Supabase e não é alterada
 
 O SMTP padrão do Supabase envia somente para endereços de membros da equipe do projeto e atualmente limita o projeto a 2 e-mails por hora. Por isso o cadastro está disponível, mas a confirmação de um endereço externo à equipe depende de adicionar esse endereço à equipe ou configurar SMTP próprio. Não foi configurado SMTP externo. Consulte a [documentação oficial de SMTP](https://supabase.com/docs/guides/auth/auth-smtp) e os [limites de autenticação](https://supabase.com/docs/guides/auth/rate-limits).
 
-Os três pacientes sintéticos e três inscrições do operador foram preservados. `supabase/seed_operator_demo_data.sql` é o seed histórico executado antes do cadastro público; não o use para criar usuários Auth. Em outro projeto vazio, aplique a primeira migração e o catálogo, mantenha os cadastros desativados, crie exatamente uma conta Auth inicial e só então aplique a segunda migração antes de habilitar cadastros.
+Os três pacientes sintéticos e três inscrições do operador foram preservados. `supabase/seed_operator_demo_data.sql` é o seed histórico executado antes do cadastro público. Em outro projeto vazio, aplique a primeira migração e o catálogo, mantenha os cadastros desativados, crie exatamente uma conta Auth inicial e aplique as migrações seguintes antes de habilitar cadastros.
 
 `supabase/operations/reconcile_public_user_roles_history.sql` registra a segunda migração no histórico quando ela já foi aplicada pelo SQL Editor. Essa operação foi executada no projeto existente; não substitui a aplicação de uma migração em um banco novo.
 
@@ -84,8 +88,9 @@ Os três pacientes sintéticos e três inscrições do operador foram preservado
 - Triggers impedem transferir `owner_id`, inclusive por operadores.
 - O navegador não envia `owner_id`; o banco o associa à sessão autenticada.
 - A inscrição de fila grava paciente e inscrição em uma operação atômica.
-- O pedido de consulta e o pedido opcional de transporte são gravados juntos em uma operação atômica.
-- Pedidos de consulta não criam agendamentos e não alteram o catálogo de vagas nem a capacidade de transporte.
+- Somente operadores podem publicar consultas por `publicar_consultas`, selecionando uma especialidade e uma unidade do catálogo e informando o profissional e os horários de Brasília.
+- Usuários agendam pela função `agendar_consulta`. O banco grava `agendada`, reserva uma vaga e inclui o pedido opcional de transporte na mesma transação. A capacidade de transporte é consultada durante o registro do pedido.
+- Cancelar ou excluir um agendamento devolve a vaga. Registros históricos com status `solicitada` preservam o estado original e não contam como vagas ocupadas.
 - Os cenários de dengue e faltas permanecem no navegador e não gravam no banco.
 
 ## Estrutura principal
@@ -113,4 +118,4 @@ Os três pacientes sintéticos e três inscrições do operador foram preservado
 
 O [modelo entidade-relacionamento](docs/Modelo-ER-ConSub.md) e o diagrama SVG descrevem as tabelas da integração inicial. As migrações SQL são a referência atual para os papéis e as políticas de acesso.
 
-Consulte [a validação de acesso](docs/Validacao-acessos.md) para os resultados, o roteiro SQL reproduzível e a limitação pendente da confirmação por e-mail.
+O [relatório de validação de acesso](docs/Validacao-acessos.md) registra os resultados e o roteiro SQL da versão anterior aos agendamentos.

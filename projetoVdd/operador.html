@@ -15,9 +15,10 @@
       <a href="index.html" class="brand"><span class="brand-icon" aria-hidden="true">♥</span>ConSub</a>
       <nav>
         <ul class="nav-links">
+          <li><a href="#operator-publish">Publicar horários</a></li>
           <li><a href="#operator-patients">Perfis</a></li>
           <li><a href="#operator-queue">Inscrições</a></li>
-          <li><a href="#operator-consultations">Pedidos de consulta</a></li>
+          <li><a href="#operator-consultations">Consultas</a></li>
           <li><a href="#operator-transport">Transportes</a></li>
         </ul>
       </nav>
@@ -28,7 +29,7 @@
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" hidden>
     <section class="page-hero">
       <h1>Painel do operador</h1>
       <p>Consulte e administre os registros dos usuários.</p>
@@ -37,6 +38,57 @@
     <section class="section">
       <div class="container operator-layout">
         <p id="operator-dashboard-status" class="form-result" role="status" aria-live="polite"></p>
+
+        <section id="operator-publish" class="operator-panel" aria-labelledby="operator-publish-title">
+          <h2 id="operator-publish-title">Publicar consultas disponíveis</h2>
+          <form id="operator-publish-form">
+            <fieldset id="operator-publish-fields" aria-labelledby="operator-publish-title" disabled>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="publish-specialty">Especialidade</label>
+                  <select id="publish-specialty" name="especialidade" required>
+                    <option value="">Carregando especialidades…</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="publish-professional">Nome do profissional</label>
+                  <input id="publish-professional" name="profissional" required minlength="3" maxlength="120">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="publish-unit">Unidade de atendimento</label>
+                  <select id="publish-unit" name="unidade" required>
+                    <option value="">Carregando unidades…</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="publish-seats">Vagas por horário</label>
+                  <input id="publish-seats" type="number" name="vagas" min="1" max="100" step="1" value="1" required>
+                </div>
+              </div>
+              <fieldset class="publication-times">
+                <legend>Datas e horários disponíveis</legend>
+                <p class="publication-time-hint">Use o horário de Brasília.</p>
+                <div id="publish-times"></div>
+                <button class="btn-secondary" type="button" id="publish-add-time">Adicionar outro horário</button>
+              </fieldset>
+              <button class="btn btn-solid-green" type="submit">Publicar consultas</button>
+            </fieldset>
+            <p id="operator-publish-result" class="form-result" role="status" aria-live="polite"></p>
+          </form>
+          <template id="publish-time-template">
+            <div class="publication-time">
+              <label class="form-group">Data
+                <input type="date" name="data" required>
+              </label>
+              <label class="form-group">Horário
+                <input type="time" name="hora" required>
+              </label>
+              <button class="btn-secondary" type="button" data-remove-time>Remover horário</button>
+            </div>
+          </template>
+        </section>
 
         <section id="operator-patients" class="operator-panel">
           <h2>Perfis de pacientes</h2>
@@ -55,7 +107,7 @@
         </section>
 
         <section id="operator-consultations" class="operator-panel">
-          <h2>Pedidos de consulta</h2>
+          <h2>Agendamentos e pedidos de consulta</h2>
           <div class="table-scroll"><table class="operator-table">
             <thead><tr><th>Conta</th><th>Especialidade</th><th>Data e horário</th><th>Unidade</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody id="operator-consultations-body"></tbody>

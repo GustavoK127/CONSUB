@@ -1,4 +1,7 @@
-import { supabaseClient, supabaseConfigured } from './supabase-client.js';
+import {
+  hasConfirmationError, hasConfirmationSession, supabaseClient, supabaseConfigured
+} from './supabase-client.js';
+import { signInForRole } from './role-login.js';
 
 const message = document.getElementById('user-auth-message');
 const loginForm = document.getElementById('user-login-form');
@@ -27,8 +30,8 @@ function setView(view) {
   signupButton?.setAttribute('aria-pressed', String(isSignup));
   title.textContent = isSignup ? 'Criar conta de usuário' : 'Acesso do usuário';
   intro.textContent = isSignup
-    ? 'Crie sua conta para cadastrar seu perfil e acompanhar seus pedidos.'
-    : 'Entre para consultar seu perfil e seus pedidos.';
+    ? 'Crie sua conta para cadastrar seu perfil e agendar consultas.'
+    : 'Entre para consultar seu perfil e acompanhar seus agendamentos.';
   showMessage('');
 }
 
@@ -47,23 +50,25 @@ function messageForAuthError(error) {
   }
   if (error?.code === 'weak_password') return 'Escolha uma senha mais forte.';
   if (error?.code === 'email_not_confirmed') return 'Confirme seu e-mail antes de entrar.';
+  if (error?.code === 'wrong_portal') return 'Esta conta é de operador. Use o acesso do operador.';
+  if (error?.code === 'role_unavailable') return 'Não foi possível verificar a permissão da conta. Tente novamente.';
   if (error?.code === 'user_already_exists' || error?.code === 'email_exists') {
     return 'Não foi possível criar a conta com esse e-mail. Tente entrar ou use outro endereço.';
   }
   return 'Não foi possível concluir a operação. Confira os dados e tente novamente.';
 }
 
-async function routeSignedInUser() {
+async function routeConfirmedUser() {
   const { data: role, error } = await supabaseClient.rpc('meu_papel');
   if (error || !role) {
-    showMessage('Sua conta ainda não está habilitada. Fale com o responsável pelo projeto.', 'error');
+    showMessage(messageForAuthError({ code: 'role_unavailable' }), 'error');
     return;
   }
-  if (!['user', 'operator'].includes(role)) {
-    showMessage('Esta conta não tem um perfil de acesso válido.', 'error');
+  if (role !== 'user') {
+    showMessage(messageForAuthError({ code: 'wrong_portal' }), 'error');
     return;
   }
-  window.location.replace(role === 'operator' ? 'operador.html' : safeNextPath());
+  window.location.replace(safeNextPath());
 }
 
 loginButton?.addEventListener('click', () => setView('login'));
@@ -76,35 +81,35 @@ if (!supabaseConfigured || !supabaseClient) {
   });
   if (resendButton) resendButton.disabled = true;
 } else {
-  const callbackParams = new URLSearchParams(window.location.hash.slice(1));
-  const queryParams = new URLSearchParams(window.location.search);
-  if (callbackParams.has('error') || queryParams.has('error')) {
+  if (hasConfirmationError) {
     showMessage('O link de confirmação é inválido ou expirou. Tente entrar ou solicite uma nova confirmação.', 'error');
     window.history.replaceState(null, '', window.location.pathname);
+  } else if (hasConfirmationSession) {
+    supabaseClient.auth.initialize().then(({ error }) => {
+      if (error) {
+        showMessage('O link de confirmação é inválido ou expirou. Solicite uma nova confirmação.', 'error');
+        window.history.replaceState(null, '', window.location.pathname);
+        return;
+      }
+      return routeConfirmedUser();
+    });
   }
-
-  supabaseClient.auth.getSession().then(({ data }) => {
-    if (data.session) routeSignedInUser();
-  });
 
   loginForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!loginForm.reportValidity()) return;
     const submit = loginForm.querySelector('button[type="submit"]');
+    if (submit.disabled || !loginForm.reportValidity()) return;
     submit.disabled = true;
     showMessage('Verificando acesso…');
-    const formData = new FormData(loginForm);
-    const { error } = await supabaseClient.auth.signInWithPassword({
-      email: String(formData.get('email') || '').trim(),
-      password: String(formData.get('password') || '')
-    });
-    if (error) {
-      showMessage(messageForAuthError(error), 'error');
+    try {
+      const error = await signInForRole(loginForm, 'user');
+      if (error) showMessage(messageForAuthError(error), 'error');
+      else window.location.replace(safeNextPath());
+    } catch {
+      showMessage('Não foi possível entrar. Confira sua conexão e tente novamente.', 'error');
+    } finally {
       submit.disabled = false;
-      return;
     }
-    await routeSignedInUser();
-    submit.disabled = false;
   });
 
   resendButton?.addEventListener('click', async () => {
@@ -152,7 +157,8 @@ if (!supabaseConfigured || !supabaseClient) {
     }
 
     if (data.session) {
-      await routeSignedInUser();
+      await routeConfirmedUser();
+      submit.disabled = false;
       return;
     }
     showMessage('Conta criada. Confira seu e-mail e confirme o endereço antes de entrar.', 'success');

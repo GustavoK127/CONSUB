@@ -3,7 +3,20 @@ import { supabaseClient, supabaseConfigured } from './supabase-client.js';
 const userPages = new Set(['minha-conta.html', 'entrar-fila.html', 'consultas.html']);
 const operatorPages = new Set(['operador.html']);
 const currentPage = window.location.pathname.split('/').pop() || 'index.html';
-const todayIso = new Date().toISOString().slice(0, 10);
+const scheduleTimeZone = 'America/Sao_Paulo';
+const consultationStatusLabels = {
+  agendada: 'Agendada',
+  solicitada: 'Pedido anterior sem reserva',
+  cancelada: 'Cancelada'
+};
+
+function scheduleDateKey(value) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: scheduleTimeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date(value));
+  const get = (type) => parts.find((part) => part.type === type).value;
+  return [get('year'), get('month'), get('day')].join('-');
+}
 
 function statusMessage(element, message, tone = '') {
   if (!element) return;
@@ -31,7 +44,9 @@ function formatDate(value) {
 function formatDateTime(value) {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? String(value) : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.valueOf()) ? String(value) : new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: scheduleTimeZone
+  }).format(date);
 }
 
 function phoneDigits(value) {
@@ -57,37 +72,38 @@ function selectRowsByIds(table, columns, ids) {
     : Promise.resolve({ data: [], error: null });
 }
 
-async function getCurrentRole() {
+async function getCurrentAccess() {
   const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
-  if (sessionError || !sessionData.session) return null;
+  if (sessionError || !sessionData?.session) return null;
   const { data, error } = await supabaseClient.rpc('meu_papel');
   if (error) return null;
-  return data || null;
+  return { role: data, userId: sessionData.session.user.id };
 }
 
-async function protectCurrentPage() {
-  if (!userPages.has(currentPage) && !operatorPages.has(currentPage)) return true;
-  if (!supabaseConfigured || !supabaseClient) {
-    window.location.replace('conta.html');
+async function protectCurrentPage(requiredRole, loginPage) {
+  const access = supabaseConfigured && supabaseClient ? await getCurrentAccess() : null;
+  if (access?.role !== requiredRole) {
+    window.location.replace(loginPage);
     return false;
   }
-  const role = await getCurrentRole();
-  if (!role) {
-    window.location.replace(`conta.html?next=${encodeURIComponent(currentPage)}`);
-    return false;
-  }
-  if (operatorPages.has(currentPage) && role !== 'operator') {
-    window.location.replace('minha-conta.html');
-    return false;
-  }
-  if (userPages.has(currentPage) && role !== 'user') {
-    window.location.replace(role === 'operator' ? 'operador.html' : 'conta.html');
-    return false;
-  }
+
+  const content = document.getElementById('main');
+  if (content) content.hidden = false;
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    if (session?.user.id === access.userId) return;
+    if (content) content.hidden = true;
+    document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+    window.location.replace(loginPage);
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    if (content) content.hidden = true;
+    window.location.reload();
+  });
   return true;
 }
 
-function registerLogoutButtons() {
+function registerLogoutButtons(loginPage) {
   document.querySelectorAll('[data-logout]').forEach((button) => {
     button.addEventListener('click', async () => {
       button.disabled = true;
@@ -97,7 +113,7 @@ function registerLogoutButtons() {
         window.alert('Não foi possível encerrar a sessão. Tente novamente.');
         return;
       }
-      window.location.replace('conta.html');
+      window.location.replace(loginPage);
     });
   });
 }
@@ -151,7 +167,7 @@ async function initializeMyAccount() {
     fillProfileForm(form, profile, session.session?.user?.email || '');
     if (!profile) {
       if (form?.elements.namedItem('email')) form.elements.namedItem('email').value = session.session?.user?.email || '';
-      statusMessage(result, 'Complete seu perfil para registrar pedidos de consulta.');
+      statusMessage(result, 'Complete seu perfil para agendar consultas.');
     }
   } catch (error) {
     statusMessage(result, safeError(error), 'error');
@@ -245,7 +261,7 @@ async function loadMyQueue() {
 async function loadMyConsultationRequests() {
   const target = document.getElementById('my-consultation-records');
   if (!target) return;
-  target.textContent = 'Carregando pedidos…';
+  target.textContent = 'Carregando suas consultas…';
   const { data, error } = await supabaseClient
     .from('solicitacoes_consulta')
     .select('id,consulta_id,status,created_at')
@@ -255,49 +271,57 @@ async function loadMyConsultationRequests() {
     return;
   }
   if (!data?.length) {
-    target.textContent = 'Você ainda não tem pedidos de consulta.';
+    target.textContent = 'Você ainda não tem consultas registradas.';
     return;
   }
   const consultationIds = [...new Set(data.map((row) => row.consulta_id))];
   const [{ data: consultations, error: consultationError }, { data: transportRows, error: transportError }] = await Promise.all([
-    supabaseClient.from('consultas').select('id,data_hora,especialidade_id,unidade_id').in('id', consultationIds),
+    supabaseClient.from('consultas').select('id,data_hora,especialidade_id,unidade_id,profissional_id').in('id', consultationIds),
     supabaseClient.from('solicitacoes_transporte').select('solicitacao_consulta_id,data,ponto_embarque,passageiros,area_rural,comunidade_rural').in('solicitacao_consulta_id', data.map((row) => row.id))
   ]);
   if (consultationError || transportError) {
-    target.textContent = 'Não foi possível carregar os detalhes dos pedidos.';
+    target.textContent = 'Não foi possível carregar os detalhes das consultas.';
     return;
   }
   const consultRows = consultations || [];
-  const [specialties, units] = await Promise.all([
+  const [specialties, units, professionals] = await Promise.all([
     selectRowsByIds('especialidades', 'id,nome', [...new Set(consultRows.map((row) => row.especialidade_id))]),
-    selectRowsByIds('unidades_saude', 'id,nome', [...new Set(consultRows.map((row) => row.unidade_id))])
+    selectRowsByIds('unidades_saude', 'id,nome', [...new Set(consultRows.map((row) => row.unidade_id))]),
+    selectRowsByIds('profissionais_saude', 'id,nome', [...new Set(consultRows.map((row) => row.profissional_id))])
   ]);
-  if (specialties.error || units.error) {
-    target.textContent = 'Não foi possível carregar os detalhes dos pedidos.';
+  if (specialties.error || units.error || professionals.error) {
+    target.textContent = 'Não foi possível carregar os detalhes das consultas.';
     return;
   }
   const consultById = new Map(consultRows.map((row) => [row.id, row]));
   const specialtyById = new Map((specialties.data || []).map((row) => [row.id, row.nome]));
   const unitById = new Map((units.data || []).map((row) => [row.id, row.nome]));
+  const professionalById = new Map((professionals.data || []).map((row) => [row.id, row.nome]));
   const transportByRequest = new Map((transportRows || []).map((row) => [row.solicitacao_consulta_id, row]));
   target.replaceChildren(...data.map((row) => {
     const consultation = consultById.get(row.consulta_id);
     const card = document.createElement('article');
     card.className = 'record-card';
     const title = document.createElement('h3');
-    title.textContent = specialtyById.get(consultation?.especialidade_id) || 'Pedido de consulta';
+    title.textContent = specialtyById.get(consultation?.especialidade_id) || 'Consulta';
     const details = document.createElement('p');
-    details.textContent = `${formatDateTime(consultation?.data_hora)} · ${unitById.get(consultation?.unidade_id) || 'Unidade não informada'} · Status: ${row.status}`;
+    details.textContent = [
+      formatDateTime(consultation?.data_hora),
+      professionalById.get(consultation?.profissional_id),
+      unitById.get(consultation?.unidade_id) || 'Unidade não informada',
+      consultationStatusLabels[row.status] || row.status
+    ].filter(Boolean).join(' · ');
     const created = document.createElement('p');
     const transport = transportByRequest.get(row.id);
-    created.textContent = `Pedido enviado em ${formatDateTime(row.created_at)}${transport ? ` · Transporte solicitado para ${formatDate(transport.data)}, ${transport.passageiros} passageiro(s), embarque: ${transport.ponto_embarque}` : ''}`;
+    created.textContent = `Registro criado em ${formatDateTime(row.created_at)}${transport ? ` · Transporte solicitado para ${formatDate(transport.data)}, ${transport.passageiros} passageiro(s), embarque: ${transport.ponto_embarque}` : ''}`;
     card.append(title, details, created);
-    if (row.status === 'solicitada') {
+    if (row.status === 'solicitada' || row.status === 'agendada') {
       const cancel = document.createElement('button');
       cancel.type = 'button';
       cancel.className = 'btn-secondary';
-      cancel.textContent = 'Cancelar pedido';
+      cancel.textContent = row.status === 'agendada' ? 'Cancelar agendamento' : 'Cancelar pedido';
       cancel.addEventListener('click', async () => {
+        if (row.status === 'agendada' && !window.confirm('Cancelar o agendamento e liberar a vaga?')) return;
         cancel.disabled = true;
         const { error: cancelError } = await supabaseClient.rpc('cancelar_solicitacao_consulta', { p_solicitacao_id: row.id });
         if (cancelError) {
@@ -392,7 +416,9 @@ function buildConsultationCard(record, lookups) {
   const card = document.createElement('article');
   card.className = 'consulta-card';
   card.dataset.consultaId = record.id;
-  card.dataset.demoDate = record.data_hora.slice(0, 10);
+  card.dataset.consultationDate = scheduleDateKey(date);
+  card.dataset.consultationSummary = [specialty?.nome || 'Consulta', formatDateTime(date), professional?.nome, unit?.nome]
+    .filter(Boolean).join(' · ');
   card.dataset.specialty = specialty?.slug || '';
   card.dataset.city = city?.slug || '';
   card.dataset.search = [specialty?.nome, professional?.nome, city?.nome, unit?.nome].filter(Boolean).join(' ').toLowerCase();
@@ -408,8 +434,7 @@ function buildConsultationCard(record, lookups) {
   info.className = 'consulta-info';
   for (const [label, value] of [
     ['Profissional', professional?.nome || 'A definir'],
-    ['Data', new Intl.DateTimeFormat('pt-BR').format(date)],
-    ['Horário', new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(date)],
+    ['Data e horário', formatDateTime(date)],
     ['Unidade', [unit?.nome, city ? `${city.nome} — ${city.uf}` : null].filter(Boolean).join(' · ')]
   ]) {
     const row = document.createElement('div');
@@ -422,7 +447,8 @@ function buildConsultationCard(record, lookups) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn-vaga';
-  button.textContent = 'Solicitar consulta';
+  button.disabled = lookups.booked.has(record.id);
+  button.textContent = button.disabled ? 'Você já agendou' : 'Agendar consulta';
   card.append(header, info, button);
   return card;
 }
@@ -432,9 +458,11 @@ async function loadConsultations() {
   const emptyState = document.getElementById('consultas-empty');
   if (!grid) return;
   statusMessage(emptyState, 'Carregando consultas…');
-  const { data, error } = await supabaseClient.from('consultas')
-    .select('id,data_hora,vagas_disponiveis,urgencia,especialidade_id,unidade_id,profissional_id')
-    .eq('status', 'disponivel').gt('vagas_disponiveis', 0).gte('data_hora', new Date().toISOString()).order('data_hora');
+  const [{ data, error }, bookings] = await Promise.all([
+    supabaseClient.from('consultas').select('id,data_hora,vagas_disponiveis,especialidade_id,unidade_id,profissional_id')
+      .eq('status', 'disponivel').gt('vagas_disponiveis', 0).gt('data_hora', new Date().toISOString()).order('data_hora'),
+    supabaseClient.from('solicitacoes_consulta').select('consulta_id').eq('status', 'agendada')
+  ]);
   if (error) {
     grid.hidden = true;
     statusMessage(emptyState, 'Não foi possível carregar as consultas. Atualize a página e tente novamente.', 'error');
@@ -445,10 +473,8 @@ async function loadConsultations() {
   if (!rows.length) {
     grid.replaceChildren();
     grid.hidden = true;
-    if (emptyState) {
-      emptyState.textContent = 'Nenhuma consulta encontrada com esses filtros.';
-      emptyState.classList.add('visible');
-    }
+    statusMessage(emptyState, 'Nenhum horário disponível no momento.');
+    emptyState?.classList.add('visible');
     return;
   }
   const idValues = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))];
@@ -464,7 +490,9 @@ async function loadConsultations() {
     return;
   }
   const unitRows = units.data || [];
-  const { data: cities, error: cityError } = await supabaseClient.from('cidades').select('id,nome,uf,slug').in('id', [...new Set(unitRows.map((row) => row.cidade_id))]);
+  const { data: cities, error: cityError } = await selectRowsByIds(
+    'cidades', 'id,nome,uf,slug', [...new Set(unitRows.map((row) => row.cidade_id))]
+  );
   if (cityError) {
     grid.hidden = true;
     statusMessage(emptyState, 'Não foi possível carregar as localidades das consultas.', 'error');
@@ -472,51 +500,78 @@ async function loadConsultations() {
     return;
   }
   const mapById = (values) => new Map((values || []).map((row) => [row.id, row]));
-  const lookups = { specialties: mapById(specialties.data), units: mapById(unitRows), cities: mapById(cities), professionals: mapById(professionals.data) };
+  const lookups = {
+    specialties: mapById(specialties.data),
+    units: mapById(unitRows),
+    cities: mapById(cities),
+    professionals: mapById(professionals.data),
+    booked: new Set((bookings.data || []).map((row) => row.consulta_id))
+  };
   grid.replaceChildren(...rows.map((row) => buildConsultationCard(row, lookups)));
   grid.hidden = false;
-  if (emptyState) {
-    emptyState.textContent = rows.length ? '' : 'Nenhuma consulta encontrada com esses filtros.';
-    emptyState.classList.toggle('visible', rows.length === 0);
-  }
+  statusMessage(emptyState, 'Nenhuma consulta encontrada com esses filtros.');
+  emptyState?.classList.remove('visible');
+  window.dispatchEvent(new Event('consub:consultations-loaded'));
 }
 
 async function loadTransportCapacity() {
-  const dateSelect = document.getElementById('transport-date');
-  if (!dateSelect) return;
   const { data, error } = await supabaseClient.from('capacidade_transporte')
-    .select('data,capacidade,ocupados').gte('data', todayIso).order('data');
+    .select('data,capacidade,ocupados').gte('data', scheduleDateKey(new Date())).order('data');
   if (error) {
-    statusMessage(document.getElementById('transport-availability'), 'Não foi possível consultar a capacidade de transporte.', 'error');
+    window.ConSubTransportCapacity = {};
     return;
   }
   window.ConSubTransportCapacity = Object.fromEntries((data || []).map((row) => [row.data, { capacity: row.capacidade, occupied: row.ocupados }]));
-  dateSelect.replaceChildren(new Option('Selecione uma data', ''));
-  (data || []).forEach((row) => addOption(dateSelect, row.data, formatDate(row.data)));
 }
 
-function listenForConsultationRequests() {
-  window.addEventListener('consub:consultation-request', async (event) => {
+function listenForConsultationBookings() {
+  window.addEventListener('consub:consultation-booking', async (event) => {
     const { consultationId, transport } = event.detail || {};
     const form = document.getElementById('vaga-demo-form');
     const result = document.getElementById('vaga-demo-result');
     const submit = form?.querySelector('button[type="submit"]');
-    if (!consultationId || !form) {
+    if (!consultationId || !form || !submit) {
       statusMessage(result, 'Selecione uma consulta antes de continuar.', 'error');
       return;
     }
-    if (submit) submit.disabled = true;
-    statusMessage(result, 'Registrando seu pedido…');
-    const { error } = await supabaseClient.rpc('registrar_solicitacao_consulta', {
+    if (form.dataset.bookingState !== 'ready') return;
+    const transportFields = form.querySelector('fieldset');
+    const cancel = form.querySelector('#cancel-vaga-dialog');
+    const close = document.getElementById('close-vaga-dialog');
+    const confirmationLink = form.querySelector('[data-booking-complete]');
+    form.dataset.bookingState = 'pending';
+    submit.disabled = true;
+    transportFields.disabled = true;
+    cancel.disabled = true;
+    close.disabled = true;
+    statusMessage(result, 'Confirmando seu agendamento…');
+    const { error } = await supabaseClient.rpc('agendar_consulta', {
       p_consulta_id: consultationId,
       p_transporte: transport || null
     });
-    if (error) statusMessage(result, safeError(error), 'error');
-    else {
-      statusMessage(result, transport ? 'Pedido de consulta e de transporte registrados. A vaga não foi reservada.' : 'Pedido registrado. A vaga não foi reservada.', 'success');
-      window.setTimeout(() => window.location.assign('minha-conta.html'), 1000);
+    close.disabled = false;
+    cancel.disabled = false;
+    if (error) {
+      const message = {
+        '23505': 'Você já tem uma reserva para esta consulta. Confira em Minha conta.',
+        P0002: 'Complete seu perfil em Minha conta antes de agendar.'
+      }[error.code] || safeError(error);
+      statusMessage(result, message, 'error');
+      const slotUnavailable = error.code === '23505' ||
+        (error.code === '22023' && error.message === 'Horário indisponível ou sem vagas.');
+      form.dataset.bookingState = slotUnavailable ? 'unavailable' : 'ready';
+      submit.disabled = slotUnavailable;
+      transportFields.disabled = slotUnavailable;
+      if (error.code === '23505' || error.code === '22023') await loadConsultations();
+      return;
     }
-    if (submit) submit.disabled = false;
+    form.dataset.bookingState = 'complete';
+    submit.hidden = true;
+    cancel.hidden = true;
+    confirmationLink.hidden = false;
+    statusMessage(result, transport ? 'Consulta agendada e vaga reservada. O pedido de transporte foi registrado.' : 'Consulta agendada e vaga reservada.', 'success');
+    confirmationLink.focus();
+    await loadConsultations();
   });
 }
 
@@ -537,8 +592,7 @@ const operatorDefinitions = {
     ]
   },
   requests: {
-    table: 'solicitacoes_consulta', target: 'operator-consultations-body', title: 'pedido de consulta',
-    fields: [['status', 'Status', 'select', [['solicitada', 'Solicitada'], ['cancelada', 'Cancelada']]]]
+    table: 'solicitacoes_consulta', target: 'operator-consultations-body', title: 'registro de consulta'
   },
   transport: {
     table: 'solicitacoes_transporte', target: 'operator-transport-body', title: 'pedido de transporte',
@@ -554,7 +608,6 @@ let activeOperatorEdit = null;
 function openOperatorEdit(kind, row) {
   const definition = operatorDefinitions[kind];
   const dialog = document.getElementById('operator-edit-dialog');
-  const form = document.getElementById('operator-edit-form');
   const fields = document.getElementById('operator-edit-fields');
   const result = document.getElementById('operator-edit-result');
   activeOperatorEdit = { kind, id: row.id };
@@ -586,30 +639,50 @@ function openOperatorEdit(kind, row) {
 }
 
 function actionButtons(kind, row) {
+  const definition = operatorDefinitions[kind];
   const cell = document.createElement('td');
   cell.className = 'table-actions';
-  const edit = document.createElement('button');
-  edit.type = 'button';
-  edit.className = 'btn-secondary';
-  edit.textContent = 'Editar';
-  edit.addEventListener('click', () => openOperatorEdit(kind, row));
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'btn-danger';
-  remove.textContent = 'Excluir';
-  remove.addEventListener('click', async () => {
-    const definition = operatorDefinitions[kind];
-    if (!window.confirm(`Excluir este ${definition.title}? A ação não pode ser desfeita.`)) return;
-    remove.disabled = true;
-    const { error } = await supabaseClient.from(definition.table).delete().eq('id', row.id);
+  const status = document.getElementById('operator-dashboard-status');
+  function addAction(label, className, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener('click', action);
+    cell.append(button);
+  }
+  async function performAction(operation, successMessage) {
+    const buttons = [...cell.querySelectorAll('button')];
+    buttons.forEach((button) => { button.disabled = true; });
+    const { error } = await operation();
     if (error) {
-      remove.disabled = false;
-      statusMessage(document.getElementById('operator-dashboard-status'), safeError(error), 'error');
+      buttons.forEach((button) => { button.disabled = false; });
+      statusMessage(status, safeError(error), 'error');
       return;
     }
-    await loadOperatorDashboard();
+    if (await loadOperatorDashboard()) statusMessage(status, successMessage, 'success');
+  }
+
+  if (definition.fields) {
+    addAction('Editar', 'btn-secondary', () => openOperatorEdit(kind, row));
+  } else if (row.status === 'agendada' || row.status === 'solicitada') {
+    addAction(row.status === 'agendada' ? 'Cancelar agendamento' : 'Cancelar pedido', 'btn-secondary', async () => {
+      if (!window.confirm(row.status === 'agendada' ? 'Cancelar o agendamento e liberar a vaga?' : 'Cancelar este pedido de consulta?')) return;
+      await performAction(
+        () => supabaseClient.rpc('cancelar_solicitacao_consulta', { p_solicitacao_id: row.id }),
+        'Registro de consulta cancelado.'
+      );
+    });
+  }
+
+  addAction('Excluir', 'btn-danger', async () => {
+    const release = kind === 'requests' && row.status === 'agendada' ? ' Uma vaga será liberada.' : '';
+    if (!window.confirm(`Excluir o registro de ${definition.title}? A ação não pode ser desfeita.${release}`)) return;
+    await performAction(async () => {
+      const { error, data } = await supabaseClient.from(definition.table).delete().eq('id', row.id).select('id').maybeSingle();
+      return { error: error || (!data ? { code: 'P0002' } : null) };
+    }, 'Registro excluído.');
   });
-  cell.append(edit, remove);
   return cell;
 }
 
@@ -646,6 +719,7 @@ async function loadOperatorDashboard() {
     supabaseClient.from('unidades_saude').select('id,nome,cidade_id'),
     supabaseClient.from('consultas').select('id,data_hora,especialidade_id,unidade_id')
   ]);
+  updatePublishCatalogs(specialties, cities, units);
   const failed = [patients, queue, requests, transports, specialties, cities, units, consultations].find((result) => result.error);
   if (failed) {
     statusMessage(status, safeError(failed.error), 'error');
@@ -669,7 +743,8 @@ async function loadOperatorDashboard() {
     ['owner_id'],
     ['consulta_id', (row) => specialtyById.get(consultationById.get(row.consulta_id)?.especialidade_id)],
     ['consulta_id', (row) => formatDateTime(consultationById.get(row.consulta_id)?.data_hora)],
-    ['consulta_id', (row) => unitById.get(consultationById.get(row.consulta_id)?.unidade_id)?.nome], ['status']
+    ['consulta_id', (row) => unitById.get(consultationById.get(row.consulta_id)?.unidade_id)?.nome],
+    ['status', (row) => consultationStatusLabels[row.status] || row.status]
   ], 'requests');
   const requestById = new Map((requests.data || []).map((row) => [row.id, row]));
   renderTable('operator-transport-body', transports.data || [], [
@@ -678,6 +753,104 @@ async function loadOperatorDashboard() {
     ['area_rural', (row) => row.area_rural ? `Sim — ${row.comunidade_rural || ''}` : 'Não']
   ], 'transport');
   statusMessage(status, 'Registros carregados.', 'success');
+  return true;
+}
+
+function updatePublishCatalogs(specialties, cities, units) {
+  const fields = document.getElementById('operator-publish-fields');
+  if (!fields || fields.dataset.catalogReady === 'true') return;
+  const result = document.getElementById('operator-publish-result');
+  if (specialties.error || cities.error || units.error) {
+    statusMessage(result, 'Não foi possível carregar as especialidades e unidades. Atualize a página.', 'error');
+    return;
+  }
+  const specialtySelect = document.getElementById('publish-specialty');
+  const unitSelect = document.getElementById('publish-unit');
+  const cityById = new Map(cities.data.map((city) => [city.id, `${city.nome} — ${city.uf}`]));
+  const byName = (first, second) => first.nome.localeCompare(second.nome, 'pt-BR');
+  specialtySelect.replaceChildren(new Option('Selecione uma especialidade', ''));
+  unitSelect.replaceChildren(new Option('Selecione uma unidade', ''));
+  [...specialties.data].sort(byName).forEach((row) => addOption(specialtySelect, row.id, row.nome));
+  [...units.data].sort(byName).forEach((row) => {
+    const city = cityById.get(row.cidade_id);
+    addOption(unitSelect, row.id, city ? `${row.nome} · ${city}` : row.nome);
+  });
+  if (specialties.data.length === 0 || units.data.length === 0) {
+    statusMessage(result, 'Cadastre uma especialidade e uma unidade antes de publicar horários.', 'error');
+    return;
+  }
+  fields.dataset.catalogReady = 'true';
+  fields.disabled = false;
+}
+
+function registerOperatorPublishForm() {
+  const form = document.getElementById('operator-publish-form');
+  const fields = document.getElementById('operator-publish-fields');
+  const times = document.getElementById('publish-times');
+  const addTime = document.getElementById('publish-add-time');
+  const template = document.getElementById('publish-time-template');
+  const result = document.getElementById('operator-publish-result');
+  const maxTimes = 30;
+
+  function updateTimeControls() {
+    addTime.disabled = times.childElementCount >= maxTimes;
+    times.querySelectorAll('[data-remove-time]').forEach((button) => {
+      button.hidden = times.childElementCount <= 1;
+    });
+  }
+
+  function appendTime(focus = false) {
+    if (times.childElementCount >= maxTimes) return;
+    const row = template.content.firstElementChild.cloneNode(true);
+    const date = row.querySelector('[name="data"]');
+    date.min = scheduleDateKey(new Date());
+    row.querySelector('[data-remove-time]').addEventListener('click', () => {
+      row.remove();
+      updateTimeControls();
+      addTime.focus();
+    });
+    times.append(row);
+    updateTimeControls();
+    if (focus) date.focus();
+  }
+
+  appendTime();
+  addTime.addEventListener('click', () => appendTime(true));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (fields.disabled || !form.reportValidity()) return;
+    const formData = new FormData(form);
+    const doctor = String(formData.get('profissional')).trim();
+    if (doctor.length < 3) {
+      statusMessage(result, 'Informe o nome completo do profissional.', 'error');
+      document.getElementById('publish-professional').focus();
+      return;
+    }
+    const clockTimes = formData.getAll('hora');
+    const scheduledTimes = formData.getAll('data').map((day, index) => `${day}T${clockTimes[index]}`);
+    if (new Set(scheduledTimes).size !== scheduledTimes.length) {
+      statusMessage(result, 'Remova os horários repetidos antes de publicar.', 'error');
+      return;
+    }
+
+    fields.disabled = true;
+    statusMessage(result, 'Publicando horários…');
+    const { data: count, error } = await supabaseClient.rpc('publicar_consultas', {
+      p_especialidade_id: formData.get('especialidade'),
+      p_profissional: doctor,
+      p_unidade_id: formData.get('unidade'),
+      p_horarios: scheduledTimes,
+      p_vagas: Number(formData.get('vagas'))
+    });
+    fields.disabled = false;
+    if (error) {
+      statusMessage(result, error.code === '23505' ? 'Já existe uma consulta desse profissional em um dos horários informados.' : safeError(error), 'error');
+      return;
+    }
+    times.replaceChildren();
+    appendTime();
+    statusMessage(result, count === 1 ? 'Horário publicado e disponível para agendamento.' : `${count} horários publicados e disponíveis para agendamento.`, 'success');
+  });
 }
 
 function registerOperatorEditForm() {
@@ -699,20 +872,12 @@ function registerOperatorEditForm() {
     save.disabled = true;
     const result = document.getElementById('operator-edit-result');
     statusMessage(result, 'Salvando alterações…');
-    const { error } = await supabaseClient.from(definition.table).update(changes).eq('id', activeOperatorEdit.id);
+    const { error, data: updated } = await supabaseClient.from(definition.table).update(changes)
+      .eq('id', activeOperatorEdit.id).select('id').maybeSingle();
     save.disabled = false;
-    if (error) {
-      statusMessage(result, safeError(error), 'error');
+    if (error || !updated) {
+      statusMessage(result, safeError(error || { code: 'P0002' }), 'error');
       return;
-    }
-    if (activeOperatorEdit.kind === 'requests' && changes.status === 'cancelada') {
-      const { error: transportError } = await supabaseClient.from('solicitacoes_transporte')
-        .delete().eq('solicitacao_consulta_id', activeOperatorEdit.id);
-      if (transportError) {
-        statusMessage(result, 'O pedido foi cancelado, mas não foi possível remover o pedido de transporte associado.', 'error');
-        await loadOperatorDashboard();
-        return;
-      }
     }
     dialog.close();
     await loadOperatorDashboard();
@@ -721,26 +886,25 @@ function registerOperatorEditForm() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  if (!supabaseConfigured || !supabaseClient) {
-    if (userPages.has(currentPage) || operatorPages.has(currentPage)) {
-      window.location.replace('conta.html');
-    }
-    return;
-  }
-  registerLogoutButtons();
-  if (!await protectCurrentPage()) return;
+  const isOperatorPage = operatorPages.has(currentPage);
+  if (!isOperatorPage && !userPages.has(currentPage)) return;
+  const loginPage = isOperatorPage ? 'acesso.html' : `conta.html?next=${encodeURIComponent(currentPage)}`;
+  if (!await protectCurrentPage(isOperatorPage ? 'operator' : 'user', loginPage)) return;
+  registerLogoutButtons(isOperatorPage ? 'acesso.html' : 'conta.html');
   if (currentPage === 'minha-conta.html') await initializeMyAccount();
   if (currentPage === 'entrar-fila.html') await loadQueueCatalogs();
   if (currentPage === 'consultas.html') {
     const profileHint = document.getElementById('consultas-profile-hint');
     try {
-      if (!await fetchMyProfile()) statusMessage(profileHint, 'Complete seu perfil em Minha conta antes de registrar um pedido.');
-    } catch { /* Page-level requests still receive server authorization checks. */ }
-    await Promise.all([loadTransportCapacity(), loadConsultations()]);
-    listenForConsultationRequests();
+      if (!await fetchMyProfile()) statusMessage(profileHint, 'Complete seu perfil em Minha conta antes de agendar uma consulta.');
+    } catch { /* The booking function also checks for a profile. */ }
+    listenForConsultationBookings();
+    await loadTransportCapacity();
+    await loadConsultations();
   }
   if (currentPage === 'operador.html') {
     registerOperatorEditForm();
+    registerOperatorPublishForm();
     await loadOperatorDashboard();
   }
 });

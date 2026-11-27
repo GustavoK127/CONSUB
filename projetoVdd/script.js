@@ -78,8 +78,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const navToggle = document.querySelector('.nav-toggle');
   const navLinks = document.querySelector('.nav-links');
   if (navToggle && navLinks) {
+    if (!navLinks.id) navLinks.id = 'primary-navigation';
+    navToggle.setAttribute('aria-controls', navLinks.id);
+    navToggle.setAttribute('aria-expanded', 'false');
+    const closeNav = () => {
+      navLinks.classList.remove('open-mobile');
+      navToggle.setAttribute('aria-expanded', 'false');
+      navToggle.setAttribute('aria-label', 'Abrir menu');
+    };
     navToggle.addEventListener('click', () => {
-      navLinks.classList.toggle('open-mobile');
+      const opened = navLinks.classList.toggle('open-mobile');
+      navToggle.setAttribute('aria-expanded', String(opened));
+      navToggle.setAttribute('aria-label', opened ? 'Fechar menu' : 'Abrir menu');
+    });
+    navLinks.addEventListener('click', (event) => {
+      if (event.target.closest('a')) closeNav();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && navLinks.classList.contains('open-mobile')) {
+        closeNav();
+        navToggle.focus();
+      }
     });
   }
 
@@ -143,13 +162,13 @@ document.addEventListener('DOMContentLoaded', () => {
   [searchInput, specialtyFilter, cityFilter].forEach((el) => {
     if (el) el.addEventListener('input', applyConsultaFilters);
   });
+  window.addEventListener('consub:consultations-loaded', applyConsultaFilters);
 
-  /* ---------- Solicitação demonstrativa de consulta ---------- */
+  /* ---------- Agendamento de consulta ---------- */
   const vagaDialog = document.getElementById('vaga-demo-dialog');
   const vagaForm = document.getElementById('vaga-demo-form');
   const requestTransport = document.getElementById('request-transport');
   const transportFields = document.getElementById('transport-fields');
-  const transportDate = document.getElementById('transport-date');
   const transportPickup = document.getElementById('transport-pickup');
   const transportRural = document.getElementById('transport-rural');
   const ruralCommunityField = document.getElementById('rural-community-field');
@@ -159,6 +178,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const removeTransport = document.getElementById('remove-transport');
   const selectedVagaSummary = document.getElementById('vaga-demo-summary');
   const vagaDemoResult = document.getElementById('vaga-demo-result');
+  const bookingSubmit = vagaForm?.querySelector('button[type="submit"]');
+  const bookingComplete = vagaForm?.querySelector('[data-booking-complete]');
+  const bookingCancel = document.getElementById('cancel-vaga-dialog');
+  let selectedConsultationDate = '';
 
   function formatDemoDate(date) {
     if (!date) return '';
@@ -169,6 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function setDemoMessage(element, message, tone = '') {
     if (!element) return;
     element.textContent = message;
+    element.classList.remove('is-error', 'is-success');
     element.classList.toggle('is-warning', tone === 'warning');
     element.classList.toggle('is-blocked', tone === 'blocked');
   }
@@ -176,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateTransportAvailability() {
     if (!requestTransport || !transportFields) return;
     transportFields.hidden = !requestTransport.checked;
-    const transportInputs = [transportDate, transportPickup, transportPassengers].filter(Boolean);
+    const transportInputs = [transportPickup, transportPassengers].filter(Boolean);
     transportInputs.forEach((input) => { input.required = requestTransport.checked; });
     if (ruralCommunity) ruralCommunity.required = requestTransport.checked && Boolean(transportRural?.checked);
     if (ruralCommunityField) ruralCommunityField.hidden = !requestTransport.checked || !transportRural?.checked;
@@ -186,21 +210,20 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const result = calculateVanAvailability(transportDate?.value, transportPassengers?.value);
+    const result = calculateVanAvailability(selectedConsultationDate, transportPassengers?.value);
+    if (!result.knownDate) {
+      setDemoMessage(transportAvailability, 'Não há capacidade cadastrada para esta data. Você pode agendar a consulta sem transporte.', 'warning');
+      if (removeTransport) removeTransport.hidden = false;
+      return;
+    }
     if (!result.validPassengerCount) {
       setDemoMessage(transportAvailability, 'Informe uma quantidade inteira de passageiros maior que zero.', 'warning');
       if (removeTransport) removeTransport.hidden = true;
       return;
     }
-    if (!result.knownDate) {
-      setDemoMessage(transportAvailability, 'Não há capacidade cadastrada para esta data. Escolha outra consulta.', 'warning');
-      if (removeTransport) removeTransport.hidden = false;
-      return;
-    }
-
-    const message = `Para ${formatDemoDate(transportDate.value)}: capacidade ${result.capacity}; ocupação ${result.occupied}; assentos disponíveis ${result.availableSeats}. Passageiros informados: ${result.passengers}. `;
+    const message = `Para ${formatDemoDate(selectedConsultationDate)}: ${result.availableSeats} assento(s) disponível(is). Passageiros informados: ${result.passengers}. `;
     if (result.enoughSeats) {
-      setDemoMessage(transportAvailability, `${message}A disponibilidade será conferida ao registrar o pedido. `);
+      setDemoMessage(transportAvailability, `${message}A disponibilidade será conferida ao registrar o pedido de transporte.`);
       if (removeTransport) removeTransport.hidden = true;
     } else {
       setDemoMessage(transportAvailability, `${message}Altere a consulta ou remova o transporte para continuar.`, 'warning');
@@ -209,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function clearTransportErrors() {
-    ['transport-date', 'transport-pickup', 'rural-community', 'transport-passengers'].forEach((id) => {
+    ['transport-pickup', 'rural-community', 'transport-passengers'].forEach((id) => {
       const field = document.getElementById(id);
       const error = document.getElementById(`${id}-error`);
       if (field) field.removeAttribute('aria-invalid');
@@ -220,7 +243,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function validateTransportFields() {
     clearTransportErrors();
     const checks = [
-      { field: transportDate, error: document.getElementById('transport-date-error'), invalid: !transportDate?.value },
       { field: transportPickup, error: document.getElementById('transport-pickup-error'), invalid: !transportPickup?.value.trim() },
       { field: ruralCommunity, error: document.getElementById('rural-community-error'), invalid: Boolean(transportRural?.checked && !ruralCommunity?.value.trim()) },
       { field: transportPassengers, error: document.getElementById('transport-passengers-error'), invalid: !Number.isInteger(Number(transportPassengers?.value)) || Number(transportPassengers?.value) < 1 || Number(transportPassengers?.value) > 8 }
@@ -234,24 +256,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function closeVagaDialog() {
+    if (vagaForm?.dataset.bookingState === 'pending') return;
     if (vagaDialog?.open) vagaDialog.close();
   }
 
   document.querySelector('.consultas-grid')?.addEventListener('click', (event) => {
     const btn = event.target.closest('.btn-vaga');
     const card = btn?.closest('.consulta-card');
-    if (!card || !vagaDialog || !vagaForm) return;
-    const specialty = card.querySelector('h3')?.textContent.trim() || 'Consulta';
-    const date = card.dataset.demoDate || '';
+    if (!card || btn.disabled || !vagaDialog || !vagaForm) return;
+    selectedConsultationDate = card.dataset.consultationDate || '';
     vagaForm.reset();
+    vagaForm.dataset.bookingState = 'ready';
+    vagaForm.querySelector('fieldset').disabled = false;
+    bookingSubmit.disabled = false;
+    bookingSubmit.hidden = false;
+    bookingCancel.hidden = false;
+    bookingComplete.hidden = true;
     clearTransportErrors();
-    if (transportDate) {
-      transportDate.disabled = false;
-      if ([...transportDate.options].some((option) => option.value === date)) transportDate.value = date;
-      transportDate.disabled = true;
-    }
     if (selectedVagaSummary) {
-      selectedVagaSummary.textContent = `${specialty} — ${formatDemoDate(date)}`;
+      selectedVagaSummary.textContent = card.dataset.consultationSummary || 'Consulta';
       selectedVagaSummary.dataset.consultaId = card.dataset.consultaId || '';
     }
     setDemoMessage(vagaDemoResult, '');
@@ -260,38 +283,41 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('close-vaga-dialog')?.addEventListener('click', closeVagaDialog);
-  document.getElementById('cancel-vaga-dialog')?.addEventListener('click', closeVagaDialog);
+  bookingCancel?.addEventListener('click', closeVagaDialog);
+  vagaDialog?.addEventListener('cancel', (event) => {
+    if (vagaForm?.dataset.bookingState === 'pending') event.preventDefault();
+  });
   requestTransport?.addEventListener('change', updateTransportAvailability);
   transportRural?.addEventListener('change', updateTransportAvailability);
-  transportDate?.addEventListener('change', updateTransportAvailability);
   transportPassengers?.addEventListener('input', updateTransportAvailability);
 
   removeTransport?.addEventListener('click', () => {
     if (requestTransport) requestTransport.checked = false;
     updateTransportAvailability();
-    setDemoMessage(vagaDemoResult, 'Transporte removido. Você pode continuar com o pedido de consulta.');
+    setDemoMessage(vagaDemoResult, 'Transporte removido. Você pode confirmar o agendamento.');
     document.querySelector('#vaga-demo-form button[type="submit"]')?.focus();
   });
 
   vagaForm?.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (vagaForm.dataset.bookingState !== 'ready') return;
     if (requestTransport?.checked) {
       if (!validateTransportFields()) {
         setDemoMessage(vagaDemoResult, 'Revise os campos destacados para continuar com o pedido de transporte.', 'warning');
         return;
       }
-      const capacity = calculateVanAvailability(transportDate.value, transportPassengers.value);
+      const capacity = calculateVanAvailability(selectedConsultationDate, transportPassengers.value);
       if (!capacity.knownDate || !capacity.enoughSeats) {
         updateTransportAvailability();
         setDemoMessage(vagaDemoResult, 'Altere a consulta ou remova o transporte para continuar.', 'warning');
         removeTransport?.focus();
         return;
       }
-      window.dispatchEvent(new CustomEvent('consub:consultation-request', {
+      window.dispatchEvent(new CustomEvent('consub:consultation-booking', {
         detail: {
           consultationId: selectedVagaSummary?.dataset.consultaId,
           transport: {
-            data: transportDate.value,
+            data: selectedConsultationDate,
             ponto_embarque: transportPickup.value.trim(),
             area_rural: Boolean(transportRural?.checked),
             comunidade_rural: ruralCommunity?.value.trim() || null,
@@ -301,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }));
       return;
     }
-    window.dispatchEvent(new CustomEvent('consub:consultation-request', {
+    window.dispatchEvent(new CustomEvent('consub:consultation-booking', {
       detail: { consultationId: selectedVagaSummary?.dataset.consultaId, transport: null }
     }));
   });

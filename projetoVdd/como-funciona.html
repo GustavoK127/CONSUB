@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Como Funciona — ConSub</title>
-<meta name="description" content="Veja como registrar uma inscrição, consultar horários e enviar um pedido no ConSub.">
+<meta name="description" content="Veja como registrar uma inscrição, consultar horários e agendar uma consulta no ConSub.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -22,14 +22,15 @@
       <ul class="nav-links">
         <li><a href="index.html">Início</a></li>
         <li><a href="como-funciona.html" class="active">Como Funciona</a></li>
-        <li><a href="consultas.html">Consultas Disponíveis</a></li>
-        <li><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-user-nav><a href="consultas.html">Consultas Disponíveis</a></li>
+        <li data-user-nav><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-operator-nav hidden><a href="operador.html">Painel do operador</a></li>
         <li><a href="ajuda.html">Ajuda</a></li>
       </ul>
     </nav>
     <div class="header-actions">
       <button class="nav-toggle" aria-label="Abrir menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-      <a href="entrar-fila.html" class="btn btn-white"><span class="btn-text-desktop">Entrar na fila</span></a>
+      <a data-user-nav href="entrar-fila.html" class="btn btn-white"><span class="btn-text-desktop">Entrar na fila</span></a>
     </div>
   </div>
 </header>
@@ -38,7 +39,7 @@
 
   <section class="page-hero">
     <h1>Como Funciona o ConSub</h1>
-    <p>Consulte as etapas de cadastro, busca de horários e registro de pedidos.</p>
+    <p>Consulte as etapas de cadastro, busca de horários e agendamento de consultas.</p>
   </section>
 
   <section class="section">
@@ -76,7 +77,7 @@
           <li><span class="num">1</span>Abra a lista de consultas disponíveis</li>
           <li><span class="num">2</span>Filtre por especialidade, cidade ou profissional</li>
           <li><span class="num">3</span>Confira data, horário, unidade e profissional</li>
-          <li><span class="num">4</span>Selecione o horário para abrir o formulário de pedido</li>
+          <li><span class="num">4</span>Selecione o horário para abrir o formulário de agendamento</li>
         </ol>
         <div class="step-note">📱 <span>Mantenha o seu celular por perto e com crédito ou plano ativo.</span></div>
       </div>
@@ -87,16 +88,16 @@
           <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
           <div>
             <span class="eyebrow">Passo 3</span>
-            <h3>Registre o pedido</h3>
+            <h3>Agende a consulta</h3>
           </div>
         </div>
         <ol class="step-list">
           <li><span class="num">1</span>Escolha a consulta desejada</li>
           <li><span class="num">2</span>Se necessário, inclua um pedido de transporte</li>
-          <li><span class="num">3</span>Confira as informações e envie o pedido</li>
-          <li><span class="num">4</span>O pedido fica registrado e não confirma nem reserva a consulta</li>
+          <li><span class="num">3</span>Confira as informações e confirme o agendamento</li>
+          <li><span class="num">4</span>Confira em Minha conta se a consulta aparece como agendada</li>
         </ol>
-        <div class="step-note">💡 <span>Confira os dados antes de enviar. O pedido de consulta não reduz a quantidade de vagas disponível.</span></div>
+        <div class="step-note">💡 <span>O agendamento reserva uma vaga. O transporte é registrado como pedido e fica sujeito à disponibilidade de assentos.</span></div>
       </div>
 
     </div>
@@ -175,7 +176,7 @@
           <span class="brand-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-6.7-4.35-9.3-8.2C.86 9.94 1.6 6.4 4.6 5.03 6.9 3.98 9.5 4.7 11 6.6 12.5 4.7 15.1 3.98 17.4 5.03c3 1.37 3.74 4.9 1.9 7.77C18.7 16.65 12 21 12 21z"/></svg></span>
           ConSub
         </a>
-        <p>Organize cadastros e solicitações de consultas em uma única interface.</p>
+        <p>Organize inscrições e agendamentos em uma única interface.</p>
       </div>
       <div class="footer-col">
         <h4>Navegação</h4>
@@ -199,11 +200,12 @@
     </div>
     <div class="footer-bottom">
       <span>© 2026 ConSub. ConSub</span>
-      <span>Consultas, inscrições e solicitações em um só lugar.</span>
+      <span>Consultas, inscrições e agendamentos em um só lugar.</span>
     </div>
   </div>
 </footer>
 
 <script type="module" src="script.js"></script>
+<script type="module" src="site-navigation.js"></script>
 </body>
 </html>

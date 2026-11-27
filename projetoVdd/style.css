@@ -160,6 +160,8 @@ h1, h2, h3, h4 {
   padding: 0;
   flex-wrap: wrap;
 }
+.site-header [data-user-nav][hidden],
+.site-header [data-operator-nav][hidden] { display: none; }
 
 .nav-links a {
   color: var(--text-on-green-muted);
@@ -746,6 +748,7 @@ h1, h2, h3, h4 {
   transition: background 0.15s ease;
 }
 .btn-vaga:hover { background: var(--green-900); }
+.btn-vaga:disabled { opacity: .65; cursor: default; }
 .btn-vaga svg { width: 17px; height: 17px; }
 
 .not-found-box {
@@ -1098,6 +1101,20 @@ h1, h2, h3, h4 {
 @media (max-width: 980px) {
   .nav-links, .header-actions .btn span.btn-text-desktop { display: none; }
   .nav-toggle { display: block; }
+  .nav-links.open-mobile {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 12px max(16px, calc((100% - 1120px) / 2));
+    background: var(--green-900);
+    box-shadow: var(--shadow-card);
+  }
+  .nav-links.open-mobile a { display: block; }
   .hero .container { grid-template-columns: 1fr; }
   .hero-visual { order: -1; max-width: 420px; margin: 0 auto; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
@@ -1482,6 +1499,28 @@ button:disabled {
 .status-pill.is-canceled { background: var(--red-bg); color: var(--red-text); }
 .status-pill.is-active { background: var(--mint-100); color: var(--green-800); }
 .operator-panel h2 { margin-bottom: 16px; }
+.operator-panel { scroll-margin-top: 108px; }
+#operator-publish-fields,
+.publication-times {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.publication-times { margin: 0 0 20px; }
+.publication-times legend { font-weight: 700; }
+.publication-time-hint { margin: 3px 0 10px; color: var(--text-muted); }
+.publication-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.publication-time .form-group { margin: 0; font-weight: 600; font-size: .92rem; }
+.publication-time input { margin-top: 6px; }
+.publication-time .btn-secondary { white-space: nowrap; }
+.demo-dialog [hidden],
+.publication-time > [hidden] { display: none; }
 .table-scroll { overflow-x: auto; }
 .operator-table {
   width: 100%;
@@ -1540,6 +1579,8 @@ button:disabled {
   .operator-edit-fields { grid-template-columns: 1fr; }
   .operator-edit-fields .form-group-full { grid-column: auto; }
   .operator-table { font-size: .84rem; }
+  .publication-time { grid-template-columns: 1fr 1fr; }
+  .publication-time > .btn-secondary { grid-column: 1 / -1; justify-self: start; }
 }
 
 @media (max-width: 640px) {

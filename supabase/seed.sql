@@ -71,12 +71,7 @@ join public.especialidades e on e.slug = v.especialidade_slug
 join public.cidades c on c.slug = v.cidade_slug
 join public.unidades_saude u on u.cidade_id = c.id and u.nome = v.unidade_nome
 join public.profissionais_saude p on p.nome = v.profissional_nome
-on conflict (especialidade_id, data_hora) do update set
-  unidade_id = excluded.unidade_id,
-  profissional_id = excluded.profissional_id,
-  vagas_disponiveis = excluded.vagas_disponiveis,
-  urgencia = excluded.urgencia,
-  status = excluded.status;
+on conflict do nothing;
 
 insert into public.capacidade_transporte (data, capacidade, ocupados) values
   ('2026-11-20', 8, 5),

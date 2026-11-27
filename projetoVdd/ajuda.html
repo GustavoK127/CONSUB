@@ -22,8 +22,9 @@
       <ul class="nav-links">
         <li><a href="index.html">Início</a></li>
         <li><a href="como-funciona.html">Como Funciona</a></li>
-        <li><a href="consultas.html">Consultas Disponíveis</a></li>
-        <li><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-user-nav><a href="consultas.html">Consultas Disponíveis</a></li>
+        <li data-user-nav><a href="entrar-fila.html">Entrar na Fila</a></li>
+        <li data-operator-nav hidden><a href="operador.html">Painel do operador</a></li>
         <li><a href="ajuda.html" class="active">Ajuda</a></li>
       </ul>
     </nav>
@@ -38,7 +39,7 @@
 <main id="main">
   <section class="page-hero">
     <h1>Central de Ajuda</h1>
-    <p>Orientações para preencher cadastros, consultar horários e registrar pedidos.</p>
+    <p>Orientações para preencher cadastros, consultar horários e agendar consultas.</p>
   </section>
 
   <section class="section">
@@ -55,7 +56,7 @@
         </a>
         <a class="contact-card presencial" href="como-funciona.html">
           <h3>Como funciona</h3>
-          <p class="desc">Veja as etapas para registrar uma inscrição e um pedido.</p>
+          <p class="desc">Veja como entrar na fila e agendar uma consulta.</p>
         </a>
       </div>
     </div>
@@ -101,9 +102,9 @@
         </div>
         <ul class="privacy-checks">
           <li>Os registros pessoais são associados à conta autenticada que os criou.</li>
-          <li>As políticas de acesso limitam cada usuário aos próprios registros; o operador autorizado pode administrar os registros de todos os usuários.</li>
+          <li>As políticas de acesso limitam cada usuário aos próprios registros. O operador autorizado pode administrar os registros de todos os usuários.</li>
           <li>O catálogo de consultas e os filtros exigem uma sessão autenticada.</li>
-          <li>Revise as informações antes de registrar uma solicitação.</li>
+          <li>Revise as informações antes de confirmar um agendamento.</li>
         </ul>
       </div>
     </div>
@@ -116,7 +117,7 @@
         <button class="faq-filter active" data-category="todos">Todas</button>
         <button class="faq-filter" data-category="geral">Geral</button>
         <button class="faq-filter" data-category="cadastro">Cadastro</button>
-        <button class="faq-filter" data-category="solicitacoes">Solicitações</button>
+        <button class="faq-filter" data-category="solicitacoes">Agendamentos</button>
         <button class="faq-filter" data-category="privacidade">Acesso aos dados</button>
         <button class="faq-filter" data-category="idosos">Acessibilidade</button>
       </div>
@@ -124,7 +125,7 @@
       <div class="faq-list">
         <div class="faq-item" data-category="geral">
           <button class="faq-question">O que é o ConSub? <span aria-hidden="true">⌄</span></button>
-          <div class="faq-answer"><p>O ConSub reúne inscrições em fila, consultas disponíveis e pedidos de consulta e transporte em uma interface.</p></div>
+          <div class="faq-answer"><p>O ConSub reúne inscrições em fila, agendamentos e pedidos de transporte em uma interface.</p></div>
         </div>
         <div class="faq-item" data-category="geral">
           <button class="faq-question">Como acessar as áreas conectadas ao banco? <span aria-hidden="true">⌄</span></button>
@@ -139,12 +140,12 @@
           <div class="faq-answer"><p>Sim. Cada inscrição pode indicar uma especialidade e localidade. Uma mesma pessoa pode ter inscrições ativas em especialidades diferentes.</p></div>
         </div>
         <div class="faq-item" data-category="solicitacoes">
-          <button class="faq-question">O pedido de consulta confirma um agendamento? <span aria-hidden="true">⌄</span></button>
-          <div class="faq-answer"><p>Não. O pedido fica registrado para consulta; ele não confirma um agendamento nem reserva ou reduz a quantidade de vagas exibida.</p></div>
+          <button class="faq-question">Como sei se tenho uma vaga reservada? <span aria-hidden="true">⌄</span></button>
+          <div class="faq-answer"><p>Uma consulta com status <strong>Agendada</strong> em Minha conta tem uma vaga reservada. Pedidos antigos com status <strong>Solicitada</strong> ficaram registrados sem reserva de vaga.</p></div>
         </div>
         <div class="faq-item" data-category="solicitacoes">
           <button class="faq-question">Como incluir um pedido de transporte? <span aria-hidden="true">⌄</span></button>
-          <div class="faq-answer"><p>Selecione uma consulta, marque a opção de transporte e preencha local de embarque e número de passageiros. O pedido é salvo junto com a solicitação de consulta; a capacidade exibida não é alterada.</p></div>
+          <div class="faq-answer"><p>Ao agendar uma consulta, marque a opção de transporte e preencha o local de embarque e o número de passageiros. O sistema salva a solicitação de transporte junto ao agendamento, sem reserva de assentos.</p></div>
         </div>
         <div class="faq-item" data-category="privacidade">
           <button class="faq-question">Quem pode consultar os registros pessoais? <span aria-hidden="true">⌄</span></button>
@@ -164,7 +165,7 @@
     <div class="footer-grid">
       <div class="footer-brand">
         <a href="index.html" class="brand"><span class="brand-icon" aria-hidden="true">♥</span>ConSub</a>
-        <p>Organize cadastros e solicitações de consultas em uma única interface.</p>
+        <p>Organize inscrições e agendamentos em uma única interface.</p>
       </div>
       <div class="footer-col">
         <h4>Navegação</h4>
@@ -180,10 +181,11 @@
         <ul><li><a href="conta.html">Acesso do usuário</a></li><li><a href="acesso.html">Acesso do operador</a></li></ul>
       </div>
     </div>
-    <div class="footer-bottom"><span>© 2026 ConSub</span><span>Consultas, inscrições e solicitações em um só lugar.</span></div>
+    <div class="footer-bottom"><span>© 2026 ConSub</span><span>Consultas, inscrições e agendamentos em um só lugar.</span></div>
   </div>
 </footer>
 
 <script type="module" src="script.js"></script>
+<script type="module" src="site-navigation.js"></script>
 </body>
 </html>

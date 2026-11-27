@@ -1,6 +1,6 @@
 # Modelo ER — ConSub
 
-O modelo abaixo corresponde às tabelas da migração SQL. Os dados de catálogo e as capacidades iniciais vêm de `supabase/seed.sql`.
+O modelo abaixo representa as tabelas da integração inicial. Os dados de catálogo e as capacidades iniciais vêm de `supabase/seed.sql`. As migrações SQL posteriores definem os papéis, as permissões e as regras de reserva.
 
 ![Diagrama entidade-relacionamento do ConSub](DER-ConSub.svg)
 
@@ -110,11 +110,12 @@ erDiagram
 ## Acesso e integridade
 
 - Todas as tabelas expostas têm RLS habilitada. O papel `anon` não recebe grants de leitura ou escrita.
-- Os catálogos podem ser lidos por sessões autenticadas. Tabelas pessoais são limitadas a `owner_id = auth.uid()`.
+- Os catálogos podem ser lidos por sessões autenticadas. Usuários acessam os próprios registros em tabelas pessoais e operadores podem administrar os registros de todas as contas.
 - `owner_id` usa `auth.uid()` como valor padrão no banco e não é enviado pelo formulário.
 - O índice parcial de `inscricoes_fila` impede duplicidade ativa para a mesma pessoa, especialidade, cidade e unidade de referência.
-- As funções RPC salvam inscrição e pedido de consulta/transporte em operações atômicas.
-- Um pedido de consulta não cria agendamento nem modifica `vagas_disponiveis` ou `capacidade_transporte.ocupados`.
+- As funções RPC salvam inscrições e agendamentos em operações atômicas. A publicação de horários exige o papel de operador.
+- Cada registro `agendada` em `solicitacoes_consulta` ocupa uma vaga de `consultas`. Cancelamentos e exclusões devolvem a vaga. O status histórico `solicitada` corresponde ao fluxo de pedido anterior à reserva.
+- O registro opcional em `solicitacoes_transporte` é um pedido. O catálogo de transporte serve para consultar a disponibilidade.
 - Os cenários de dengue e faltas não têm tabelas: continuam somente no navegador.
 
 ## Chaves

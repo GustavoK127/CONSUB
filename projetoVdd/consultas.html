@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Consultas disponíveis — ConSub</title>
-<meta name="description" content="Consulte horários disponíveis e registre pedidos de consulta e transporte no ConSub.">
+<meta name="description" content="Veja horários disponíveis, reserve uma vaga e agende sua consulta no ConSub.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -36,18 +36,18 @@
   </div>
 </header>
 
-<main id="main">
+<main id="main" hidden>
 
   <section class="page-hero">
     <h1>Consultas disponíveis</h1>
-    <p>Pesquise por especialidade, cidade ou profissional.</p>
+    <p>Pesquise por especialidade, cidade ou profissional e reserve uma vaga. Os horários seguem o horário de Brasília.</p>
   </section>
 
   <section class="filters-bar">
     <div class="container">
       <div class="search-input">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-        <input type="text" id="consulta-search" placeholder="Buscar por especialidade, cidade ou médico...">
+        <input type="text" id="consulta-search" aria-label="Buscar por especialidade, cidade ou médico" placeholder="Buscar por especialidade, cidade ou médico...">
       </div>
       <div class="select-input">
         <select id="filter-specialty" aria-label="Filtrar por especialidade">
@@ -106,13 +106,12 @@
   <dialog class="demo-dialog" id="vaga-demo-dialog" aria-labelledby="vaga-demo-title">
     <div class="demo-dialog-head">
       <div>
-        <p class="eyebrow">Solicitação</p>
-        <h2 id="vaga-demo-title">Solicitação de consulta</h2>
+        <h2 id="vaga-demo-title">Agendar consulta</h2>
       </div>
       <button class="btn-secondary" type="button" id="close-vaga-dialog">Fechar</button>
     </div>
     <p id="vaga-demo-summary" class="demo-copy" role="status"></p>
-    <p class="demo-copy">Registre o pedido de consulta e, se necessário, inclua um pedido de transporte. O envio não reserva a vaga.</p>
+    <p class="demo-copy">Ao confirmar, você reserva uma vaga neste horário. Se precisar, solicite transporte junto com o agendamento.</p>
 
     <form id="vaga-demo-form" novalidate>
       <fieldset class="demo-fieldset">
@@ -123,13 +122,6 @@
         </label>
 
         <div id="transport-fields" hidden>
-          <div class="demo-field">
-            <label for="transport-date">Data da consulta</label>
-            <select id="transport-date" name="transport-date" aria-describedby="transport-date-error">
-              <option value="">Selecione uma data</option>
-            </select>
-            <p class="field-error" id="transport-date-error" hidden>Selecione uma data.</p>
-          </div>
           <div class="demo-field">
             <label for="transport-pickup">Localidade ou ponto de embarque</label>
             <input type="text" id="transport-pickup" name="transport-pickup" placeholder="Ex.: comunidade ou ponto de referência" aria-describedby="transport-pickup-error">
@@ -150,14 +142,15 @@
             <p class="field-error" id="transport-passengers-error" hidden>Informe de 1 a 8 passageiros, incluindo você.</p>
           </div>
           <div id="transport-availability" class="demo-result" role="status" aria-live="polite"></div>
-          <button class="btn-secondary" type="button" id="remove-transport" hidden>Remover transporte e continuar com o pedido</button>
+          <button class="btn-secondary" type="button" id="remove-transport" hidden>Continuar sem transporte</button>
         </div>
       </fieldset>
 
       <p id="vaga-demo-result" class="demo-result" role="status" aria-live="polite"></p>
       <div class="demo-actions">
-        <button class="btn btn-solid-green" type="submit">Registrar pedido</button>
+        <button class="btn btn-solid-green" type="submit">Confirmar agendamento</button>
         <button class="btn-secondary" type="button" id="cancel-vaga-dialog">Cancelar</button>
+        <a class="btn btn-solid-green" href="minha-conta.html" data-booking-complete hidden>Ver minhas consultas</a>
       </div>
     </form>
   </dialog>
@@ -172,7 +165,7 @@
           <span class="brand-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-6.7-4.35-9.3-8.2C.86 9.94 1.6 6.4 4.6 5.03 6.9 3.98 9.5 4.7 11 6.6 12.5 4.7 15.1 3.98 17.4 5.03c3 1.37 3.74 4.9 1.9 7.77C18.7 16.65 12 21 12 21z"/></svg></span>
           ConSub
         </a>
-        <p>Organize cadastros e solicitações de consultas em uma única interface.</p>
+        <p>Acompanhe inscrições e agende consultas em uma única interface.</p>
       </div>
       <div class="footer-col">
         <h4>Navegação</h4>
@@ -196,7 +189,7 @@
     </div>
     <div class="footer-bottom">
       <span>© 2026 ConSub. ConSub</span>
-      <span>Consultas, inscrições e solicitações em um só lugar.</span>
+      <span>Consultas, inscrições e agendamentos em um só lugar.</span>
     </div>
   </div>
 </footer>

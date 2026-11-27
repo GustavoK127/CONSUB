@@ -1,6 +1,8 @@
-# Validação de cadastro e permissões
+# Validação histórica de cadastro e permissões
 
 Validação executada em 6 de novembro de 2026 no projeto Supabase existente e na aplicação servida em `http://127.0.0.1:5173`.
+
+Os resultados abaixo correspondem à versão anterior à migração `20261127000100_consultation_booking.sql`. Naquela versão, o sistema registrava solicitações de consulta sem reserva de vagas. Os dados e resultados aqui descritos são os observados naquela execução.
 
 ## Banco de dados
 
@@ -75,7 +77,7 @@ As URLs remotas também foram conferidas no painel: Site URL `http://127.0.0.1:5
 
 ![Tela de acesso revisada em localhost](evidencias/acesso-usuario.jpg)
 
-## Confirmação por e-mail: pendência explícita
+## Confirmação por e-mail na validação de 6 de novembro
 
 Não foi executado o fluxo completo de cadastro, recebimento do e-mail, abertura do link e login de uma nova conta de usuário. O responsável informou que não tem uma segunda caixa de entrada acessível já integrante da equipe Supabase. Também não foram mantidas contas de teste confirmadas artificialmente.
 
@@ -89,4 +91,4 @@ Para concluir essa verificação futuramente:
 4. Entre, complete o perfil, registre e cancele uma inscrição e um pedido de consulta/transporte pela área do usuário.
 5. Verifique esses registros no painel do operador.
 
-Até essa etapa, a edição e os cancelamentos próprios estão validados no banco, mas o percurso completo da nova conta na interface permanece pendente. O site não foi publicado em hospedagem.
+Na execução de 6 de novembro, a edição e os cancelamentos próprios foram validados no banco. Em um teste manual posterior, o responsável mostrou o recebimento do e-mail e o acesso a **Minha conta**, registrou uma inscrição e uma solicitação de consulta com transporte e relatou que os dois registros passaram para o status cancelado na interface.

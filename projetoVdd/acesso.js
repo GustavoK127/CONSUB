@@ -1,4 +1,5 @@
 import { supabaseClient, supabaseConfigured } from './supabase-client.js';
+import { signInForRole } from './role-login.js';
 
 const form = document.getElementById('operator-login-form');
 const message = document.getElementById('operator-login-message');
@@ -11,51 +12,31 @@ function showMessage(text, tone = '') {
   message.classList.toggle('is-success', tone === 'success');
 }
 
-async function routeSession() {
-  const { data: role, error } = await supabaseClient.rpc('meu_papel');
-  if (error || !role) return false;
-  if (role === 'operator') {
-    window.location.replace('operador.html');
-    return true;
-  }
-  window.location.replace('minha-conta.html');
-  return true;
+if (!supabaseConfigured || !supabaseClient) {
+  showMessage('O acesso ao Supabase ainda não está configurado.', 'error');
+  if (submitButton) submitButton.disabled = true;
 }
-
-async function initializeAccessPage() {
-  if (!supabaseConfigured || !supabaseClient) {
-    showMessage('O acesso ao Supabase ainda não está configurado.', 'error');
-    if (submitButton) submitButton.disabled = true;
-    return;
-  }
-  const { data, error } = await supabaseClient.auth.getSession();
-  if (!error && data.session) await routeSession();
-}
-
-initializeAccessPage();
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!supabaseClient || !form.reportValidity()) return;
+  if (!supabaseClient || submitButton.disabled || !form.reportValidity()) return;
 
-  if (submitButton) submitButton.disabled = true;
+  submitButton.disabled = true;
   showMessage('Verificando acesso…');
-  const formData = new FormData(form);
-  const { error } = await supabaseClient.auth.signInWithPassword({
-    email: String(formData.get('email') || '').trim(),
-    password: String(formData.get('password') || '')
-  });
-
-  if (error) {
-    showMessage('Não foi possível entrar. Confira o e-mail e a senha.', 'error');
-    if (submitButton) submitButton.disabled = false;
-    return;
-  }
-
-  const routed = await routeSession();
-  if (!routed) {
-    await supabaseClient.auth.signOut();
-    showMessage('Esta conta não está autorizada como operador.', 'error');
-    if (submitButton) submitButton.disabled = false;
+  try {
+    const error = await signInForRole(form, 'operator');
+    if (!error) {
+      window.location.replace('operador.html');
+    } else if (error.code === 'wrong_portal') {
+      showMessage('Esta conta não tem acesso de operador. Use o acesso do usuário.', 'error');
+    } else if (error.code === 'role_unavailable') {
+      showMessage('Não foi possível verificar a permissão de operador. Tente novamente.', 'error');
+    } else {
+      showMessage('Não foi possível entrar. Confira o e-mail e a senha.', 'error');
+    }
+  } catch {
+    showMessage('Não foi possível entrar. Confira sua conexão e tente novamente.', 'error');
+  } finally {
+    submitButton.disabled = false;
   }
 });
